@@ -3,12 +3,16 @@ import { getStoredUsers, saveUsers } from './AuthContext'
 
 const AppContext = createContext(null)
 const STORAGE_KEY = 'endolia_app_data'
-const DATA_VERSION = 3  // bump this to force a data reset when seed changes
+const DATA_VERSION = 4  // bump this to force a data reset when seed changes
 
 // ─── Seed data ──────────────────────────────────────────────
 const SEED = {
   version: DATA_VERSION,
   patients: [
+    {"id":"P-MWOPIBLL","name":"Amira Saidi","dob":"12/06/1992","age":31,"phone":"21 345 678","email":"amira.saidi@email.com","address":"Sfax, Tunisie","status":"nouveau","antecedents":"Aucun","allergies":"Aucune","doctorId":"USR-002","createdAt":"2026-11-20"},
+    {"id":"P-MWOPIBLN","name":"Mohamed Zair","dob":"05/03/1988","age":35,"phone":"56 789 012","email":"mohamed.zair@email.com","address":"Tunis, Tunisie","status":"nouveau","antecedents":"Hypertension","allergies":"Pénicilline","doctorId":"USR-002","createdAt":"2026-11-20"},
+    {"id":"P-MWOPEFA9","name":"Amira Saidi","dob":"12/06/1992","age":31,"phone":"21 345 678","email":"amira.saidi@email.com","address":"Sfax, Tunisie","status":"nouveau","antecedents":"Aucun","allergies":"Aucune","doctorId":"USR-002","createdAt":"2026-11-20"},
+    {"id":"P-MWOPEFAA","name":"Mohamed Zair","dob":"05/03/1988","age":35,"phone":"56 789 012","email":"mohamed.zair@email.com","address":"Tunis, Tunisie","status":"nouveau","antecedents":"Hypertension","allergies":"Pénicilline","doctorId":"USR-002","createdAt":"2026-11-20"},
     { id: 'P-001', name: 'Sofia Trabelsi', dob: '22/07/1990', age: 34, phone: '96 765 432', email: 'sofia.trabelsi@email.com', address: 'Tunis, Tunisie', status: 'actif', antecedents: 'Aucun notable', allergies: 'Aucune connue', doctorId: 'USR-002', createdAt: '2025-03-01' },
     { id: 'P-002', name: 'Karim Mekni', dob: '15/03/1978', age: 47, phone: '71 234 567', email: 'karim.mekni@email.com', address: 'Sousse, Tunisie', status: 'en_cours', antecedents: 'Polype 2022', allergies: 'Pénicilline', doctorId: 'USR-002', createdAt: '2025-02-15' },
     { id: 'P-003', name: 'Youssef Hammami', dob: '08/11/1965', age: 59, phone: '23 456 789', email: 'y.hammami@email.com', address: 'Sfax, Tunisie', status: 'nouveau', antecedents: 'HTA, Diabète type 2', allergies: 'Aucune connue', doctorId: 'USR-002', createdAt: '2025-03-10' },
@@ -16,6 +20,10 @@ const SEED = {
     { id: 'P-005', name: 'Leila Gharbi', dob: '14/09/1995', age: 29, phone: '90 112 233', email: 'leila.gharbi@email.com', address: 'Nabeul, Tunisie', status: 'nouveau', antecedents: 'Aucun notable', allergies: 'Aucune connue', doctorId: 'USR-002', createdAt: '2025-03-20' },
   ],
   appointments: [
+    {"id":"RDV-MWOPIBLN","patientId":"P-MWOPIBLL","patientName":"Amira Saidi","doctorId":"USR-002","doctorName":"Dr. Sarah Benali","date":"2026-11-21","time":"10:00","type":"Consultation","status":"confirme","notes":""},
+    {"id":"RDV-MWOPIBLN","patientId":"P-MWOPIBLN","patientName":"Mohamed Zair","doctorId":"USR-002","doctorName":"Dr. Sarah Benali","date":"2026-11-21","time":"10:00","type":"Consultation","status":"confirme","notes":""},
+    {"id":"RDV-MWOPEFAA","patientId":"P-MWOPEFA9","patientName":"Amira Saidi","doctorId":"USR-002","doctorName":"Dr. Sarah Benali","date":"2026-11-21","time":"10:00","type":"Consultation","status":"confirme","notes":""},
+    {"id":"RDV-MWOPEFAA","patientId":"P-MWOPEFAA","patientName":"Mohamed Zair","doctorId":"USR-002","doctorName":"Dr. Sarah Benali","date":"2026-11-21","time":"10:00","type":"Consultation","status":"confirme","notes":""},
     { id: 'RDV-001', patientId: 'P-001', patientName: 'Sofia Trabelsi', doctorId: 'USR-002', doctorName: 'Dr. Sarah Benali', date: '2025-04-25', time: '09:00', type: 'Coloscopie', status: 'confirme', notes: '' },
     { id: 'RDV-002', patientId: 'P-002', patientName: 'Karim Mekni', doctorId: 'USR-002', doctorName: 'Dr. Sarah Benali', date: '2025-04-25', time: '11:00', type: 'Suivi', status: 'confirme', notes: '' },
     { id: 'RDV-003', patientId: 'P-003', patientName: 'Youssef Hammami', doctorId: 'USR-002', doctorName: 'Dr. Sarah Benali', date: '2025-04-21', time: '10:00', type: 'Consultation', status: 'confirme', notes: '' },

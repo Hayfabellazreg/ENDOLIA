@@ -11,7 +11,9 @@ import {
   analyzeSample,
   getAnalysisStatus,
   getPdfUrl,
-  getVideoUrl
+  getVideoUrl,
+  getWebVideoUrl,
+  getStreamUrl
 } from '../../api'
 
 export default function AnalyseIA() {
@@ -106,6 +108,7 @@ export default function AnalyseIA() {
 
   // Polling loop for active analysis
   const pollIntervalRef = useRef(null)
+  const lastLoggedCapIdRef = useRef(0)
 
   const stopPolling = () => {
     if (pollIntervalRef.current) {
@@ -128,6 +131,10 @@ export default function AnalyseIA() {
     const patientName = patient ? patient.name : (selectedPatientId || 'Patient P001')
 
     setStep('analysing')
+    setErrorMsg(null)
+    setTaskId(null)
+    setTaskData(null)
+    lastLoggedCapIdRef.current = 0
     setProgress(5)
     setLogs([])
     setStatusMessage('Connexion au serveur IA...')
@@ -163,7 +170,10 @@ export default function AnalyseIA() {
 
           if (data.captures && data.captures.length > 0) {
             const lastCap = data.captures[data.captures.length - 1]
-            addLog(`Polype détecté! #${lastCap.id} (conf=${(lastCap.conf * 100).toFixed(1)}%, image=${lastCap.frame || 1})`)
+            if (lastCap.id > lastLoggedCapIdRef.current) {
+              lastLoggedCapIdRef.current = lastCap.id
+              addLog(`Polype détecté #${lastCap.id} (conf=${(lastCap.conf * 100).toFixed(1)}%, image=${lastCap.frame || 1})`)
+            }
           }
 
           if (data.status === 'completed') {
@@ -201,7 +211,7 @@ export default function AnalyseIA() {
         } catch (err) {
           console.error('Polling error', err)
         }
-      }, 700)
+      }, 350)
     } catch (err) {
       console.error(err)
       setErrorMsg(err.response?.data?.detail || err.message || 'Erreur de connexion au serveur IA')
@@ -465,91 +475,200 @@ export default function AnalyseIA() {
         </div>
       )}
 
-      {/* ──────────────── STEP 2: ANALYSING (REAL-TIME PROGRESS & LOGS) ──────────────── */}
+      {/* ──────────────── STEP 2: ANALYSING (LIVE REAL-TIME DETECTION VIDEO + HUD) ──────────────── */}
       {step === 'analysing' && (
-        <div className="card animate-in" style={{ maxWidth: 700, margin: '0 auto', padding: '2.5rem' }}>
-          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-            <div
-              style={{
-                width: 76,
-                height: 76,
-                margin: '0 auto 1.25rem',
-                borderRadius: '50%',
-                background: 'var(--accent-soft)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                animation: 'spin 1.8s linear infinite',
-                border: '3px solid var(--accent)',
-                borderTopColor: 'transparent'
-              }}
-            >
-              <Brain size={34} color="var(--accent-light)" style={{ animation: 'none' }} />
-            </div>
-
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 700, marginBottom: '0.4rem' }}>
-              Analyse en direct par YOLOv8...
-            </h2>
-            <p style={{ color: 'var(--text-300)', fontSize: '0.92rem' }}>
-              {statusMessage}
-            </p>
-          </div>
-
-          <div className="progress-bar" style={{ height: 10, marginBottom: '0.8rem' }}>
-            <div className="progress-fill" style={{ width: `${progress}%` }} />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--text-400)', marginBottom: '1.5rem' }}>
-            <span>Traitement des images endoscopiques</span>
-            <strong style={{ color: 'var(--accent-light)' }}>{Math.round(progress)} %</strong>
-          </div>
-
-          {/* Stepper */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
-            {[
-              { name: 'Initialisation', pct: 10 },
-              { name: 'Inférence YOLOv8', pct: 40 },
-              { name: 'Segmentation', pct: 75 },
-              { name: 'Rapport PDF', pct: 95 }
-            ].map((s) => (
+        <div className="animate-in" style={{ maxWidth: 1120, margin: '0 auto' }}>
+          <div className="section-grid-2" style={{ gap: '1.5rem', alignItems: 'start' }}>
+            {/* Left: Live Real-Time Annotated Video Feed */}
+            <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
               <div
-                key={s.name}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.4rem',
-                  fontSize: '0.8rem',
-                  color: progress >= s.pct ? 'var(--success)' : 'var(--text-500)'
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem',
+                  padding: '0.85rem 1.15rem',
+                  borderBottom: '1px solid var(--border)',
+                  background: 'rgba(15, 23, 42, 0.65)'
                 }}
               >
-                {progress >= s.pct ? <CheckCircle size={14} /> : <div style={{ width: 12, height: 12, borderRadius: '50%', border: '1.5px solid var(--border)' }} />}
-                {s.name}
-              </div>
-            ))}
-          </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <span
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: '50%',
+                      background: '#ef4444',
+                      boxShadow: '0 0 8px #ef4444',
+                      display: 'inline-block'
+                    }}
+                  />
+                  <strong style={{ fontSize: '0.92rem' }}>Détection YOLOv8 en temps réel</strong>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-400)', fontFamily: 'Consolas, Monaco, monospace' }}>
+                    {taskData?.total_frames
+                      ? `Image ${taskData.current_frame || 0} / ${taskData.total_frames}`
+                      : 'Initialisation...'}
+                  </span>
+                </div>
 
-          {/* Journal d'analyse en direct (terminal log) */}
-          <div style={{ marginTop: '1.5rem' }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-400)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.5rem' }}>
-              Journal d'analyse en direct
+                {(taskData?.current_detections || 0) > 0 ? (
+                  <span
+                    style={{
+                      padding: '0.25rem 0.65rem',
+                      borderRadius: '999px',
+                      fontSize: '0.76rem',
+                      fontWeight: 700,
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      color: '#34d399',
+                      border: '1px solid rgba(16, 185, 129, 0.35)'
+                    }}
+                  >
+                    ● {taskData.current_detections} Polype(s) détecté(s) · {Math.round((taskData.current_max_conf || 0) * 100)} %
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      padding: '0.25rem 0.65rem',
+                      borderRadius: '999px',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      background: 'rgba(56, 189, 248, 0.12)',
+                      color: '#38bdf8',
+                      border: '1px solid rgba(56, 189, 248, 0.25)'
+                    }}
+                  >
+                    Balayage endoscopique...
+                  </span>
+                )}
+              </div>
+
+              <div
+                style={{
+                  position: 'relative',
+                  background: '#020617',
+                  minHeight: 340,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                {taskId ? (
+                  <img
+                    key={taskId}
+                    src={getStreamUrl(taskId)}
+                    alt="Flux vidéo annoté en direct par YOLOv8"
+                    style={{ width: '100%', maxHeight: 460, objectFit: 'contain', display: 'block' }}
+                  />
+                ) : (
+                  <div style={{ textAlign: 'center', padding: '3rem 1.5rem', color: 'var(--text-400)' }}>
+                    <Brain size={38} color="var(--accent-light)" style={{ marginBottom: '0.75rem' }} />
+                    <div style={{ fontSize: '0.92rem' }}>{statusMessage}</div>
+                  </div>
+                )}
+              </div>
+
+              {/* Progress bar inside live viewer footer */}
+              <div style={{ padding: '1rem 1.15rem', borderTop: '1px solid var(--border)' }}>
+                <div className="progress-bar" style={{ height: 9, marginBottom: '0.55rem' }}>
+                  <div className="progress-fill" style={{ width: `${progress}%` }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', color: 'var(--text-400)', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <span>{statusMessage}</span>
+                  <strong style={{ color: 'var(--accent-light)' }}>{Math.round(progress)} %</strong>
+                </div>
+              </div>
             </div>
-            <div
-              style={{
-                background: '#070d18',
-                borderRadius: 'var(--radius)',
-                border: '1px solid var(--border)',
-                padding: '0.85rem 1rem',
-                fontFamily: 'Consolas, Monaco, monospace',
-                fontSize: '0.76rem',
-                color: '#38bdf8',
-                maxHeight: 160,
-                overflowY: 'auto',
-                lineHeight: 1.5
-              }}
-            >
-              {logs.map((line, i) => (
-                <div key={i}>{line}</div>
-              ))}
+
+            {/* Right: Live Captures + Stepper + Terminal Logs */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <Eye size={16} color="var(--accent-light)" />
+                    <h3 style={{ fontSize: '0.92rem', fontWeight: 600 }}>
+                      Polypes capturés en direct ({taskData?.captures?.length || 0})
+                    </h3>
+                  </div>
+                </div>
+
+                {taskData?.captures?.length > 0 ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(105px, 1fr))', gap: '0.65rem', maxHeight: 230, overflowY: 'auto' }}>
+                    {[...taskData.captures].reverse().slice(0, 8).map((c) => (
+                      <div
+                        key={c.id}
+                        style={{
+                          background: '#070d18',
+                          border: '1px solid var(--border)',
+                          borderRadius: 'var(--radius)',
+                          padding: '0.4rem'
+                        }}
+                      >
+                        <img
+                          src={c.frame_url}
+                          alt={`Polype #${c.id}`}
+                          style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', borderRadius: '4px', marginBottom: '0.3rem' }}
+                        />
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem' }}>
+                          <span style={{ color: 'var(--text-300)', fontWeight: 600 }}>#{c.id}</span>
+                          <span style={{ color: 'var(--success)', fontWeight: 700 }}>{(c.conf * 100).toFixed(0)}%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-400)' }}>
+                    Les captures annotées apparaîtront ici en temps réel dès qu'un polype est détecté.
+                  </p>
+                )}
+              </div>
+
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                  {[
+                    { name: 'Initialisation', pct: 10 },
+                    { name: 'Inférence YOLOv8', pct: 40 },
+                    { name: 'Segmentation', pct: 75 },
+                    { name: 'Rapport PDF', pct: 95 }
+                  ].map((s) => (
+                    <div
+                      key={s.name}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        fontSize: '0.78rem',
+                        color: progress >= s.pct ? 'var(--success)' : 'var(--text-500)'
+                      }}
+                    >
+                      {progress >= s.pct ? <CheckCircle size={13} /> : <div style={{ width: 11, height: 11, borderRadius: '50%', border: '1.5px solid var(--border)' }} />}
+                      {s.name}
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-400)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.45rem' }}>
+                  Journal d'analyse en direct
+                </div>
+                <div
+                  style={{
+                    background: '#070d18',
+                    borderRadius: 'var(--radius)',
+                    border: '1px solid var(--border)',
+                    padding: '0.75rem 0.9rem',
+                    fontFamily: 'Consolas, Monaco, monospace',
+                    fontSize: '0.74rem',
+                    color: '#38bdf8',
+                    maxHeight: 155,
+                    overflowY: 'auto',
+                    lineHeight: 1.5
+                  }}
+                >
+                  {logs.map((line, i) => (
+                    <div key={i}>{line}</div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -643,7 +762,7 @@ export default function AnalyseIA() {
                       controls
                       autoPlay
                       loop
-                      src={getVideoUrl(taskId)}
+                      src={getWebVideoUrl(taskId)}
                       style={{ width: '100%', height: 'auto', display: 'block', maxHeight: 440 }}
                     />
                   )
